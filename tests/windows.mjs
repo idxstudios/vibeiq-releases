@@ -64,8 +64,11 @@ try {
   await sees('Get started')
   await shot('1-welcome')
   await click('button', 'Get started')
+  await sees('What do you do?')
+  await sleep(600) // the app ignores clicks right after a screen appears
   await click('.option')
   await sees('How comfortable')
+  await sleep(600)
   await click('.option', 'A little')
   await sees('Get Claude Code', 60)
   await shot('2-no-claude-code')
