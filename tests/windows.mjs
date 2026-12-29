@@ -74,7 +74,7 @@ try {
   await shot('2-no-claude-code')
 
   console.log('Installing Claude Code…')
-  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex'], { stdio: 'inherit' })
+  execFileSync('pwsh', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex'], { stdio: 'inherit' })
   await sees('Authorize with Claude', 120)
   await shot('3-claude-code-found')
   console.log('✓ VibeIQ works on this Windows machine up to signing in')
