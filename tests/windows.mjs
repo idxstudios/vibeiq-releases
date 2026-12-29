@@ -65,8 +65,8 @@ try {
   await shot('1-welcome')
   await click('button', 'Get started')
   await click('.option')
-  await sleep(1000)
-  await click('.option')
+  await sees('How comfortable')
+  await click('.option', 'A little')
   await sees('Get Claude Code', 60)
   await shot('2-no-claude-code')
 
