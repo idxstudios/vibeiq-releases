@@ -1,6 +1,7 @@
 // Opens the installed app, walks setup as far as Claude, then installs Claude
-// Code and checks that the app notices, both as a normal install and as the copy
-// the Claude app keeps. No account is used.
+// Code every way people do and checks that the app notices each one: npm, WinGet,
+// the VS Code extension, the normal installer, and the copy the Claude app keeps.
+// No account is used.
 import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -74,6 +75,40 @@ try {
   await click('.option', 'A little')
   await sees('One quick step', 60)
   await shot('2-no-claude-code')
+
+  await click('button', 'Fix a problem')
+  await click('button', 'Run the checks')
+  await sees('Claude Code not found', 30)
+  await shot('2-fix-a-problem')
+  await click('[aria-label="Back"]')
+  await sees('One quick step')
+
+  // Each on its own: installed, noticed, removed, gone again.
+  const pwsh = (command) => execFileSync('pwsh', ['-NoProfile', '-Command', `${command}; exit $LASTEXITCODE`], { stdio: 'inherit' })
+  const quiet = '--silent --disable-interactivity --accept-source-agreements'
+  const ways = [
+    ['npm', 'npm install -g @anthropic-ai/claude-code', 'npm uninstall -g @anthropic-ai/claude-code'],
+    ['WinGet', `winget install Anthropic.ClaudeCode ${quiet} --accept-package-agreements`, `winget uninstall Anthropic.ClaudeCode ${quiet}`],
+    [
+      'VS Code extension',
+      `winget install Microsoft.VisualStudioCode --scope user ${quiet} --accept-package-agreements; & "$env:LOCALAPPDATA\\Programs\\Microsoft VS Code\\bin\\code.cmd" --install-extension anthropic.claude-code`,
+      'Remove-Item "$HOME\\.vscode\\extensions\\anthropic.claude-code-*" -Recurse -Force -ErrorAction Stop; $global:LASTEXITCODE = 0'
+    ]
+  ]
+  for (const [name, install, remove] of ways) {
+    console.log(`Installing Claude Code: ${name}…`)
+    pwsh(install)
+    await sees('Authorize with Claude', 120)
+    await until(`removed it: ${name}`, async () => {
+      try {
+        pwsh(remove)
+        return true
+      } catch {
+        return false // still running a check
+      }
+    }, 90)
+    await sees('One quick step', 60) // so it really was that copy
+  }
 
   console.log('Installing Claude Code…')
   execFileSync('pwsh', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex'], { stdio: 'inherit' })
