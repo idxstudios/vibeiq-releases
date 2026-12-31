@@ -1,14 +1,16 @@
 // Opens the installed app, walks setup as far as Claude, then installs Claude
-// Code and checks that the app notices. No account is used.
+// Code and checks that the app notices, both as a normal install and as the copy
+// the Claude app keeps. No account is used.
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const exe = [join(process.env.LOCALAPPDATA, 'Programs', 'VibeIQ', 'VibeIQ.exe'), join(process.env.LOCALAPPDATA, 'Programs', 'vibeiq', 'VibeIQ.exe')].find(existsSync)
 if (!exe) throw new Error('VibeIQ was not installed')
 console.log('✓ installed:', exe)
-if (existsSync(join(homedir(), '.local', 'bin', 'claude.exe'))) throw new Error('This machine already has Claude Code')
+const claude = join(homedir(), '.local', 'bin', 'claude.exe')
+if (existsSync(claude)) throw new Error('This machine already has Claude Code')
 
 mkdirSync('screens', { recursive: true })
 const log = openSync('screens/app.log', 'w')
@@ -70,13 +72,31 @@ try {
   await sees('How comfortable')
   await sleep(600)
   await click('.option', 'A little')
-  await sees('Get Claude Code', 60)
+  await sees('One quick step', 60)
   await shot('2-no-claude-code')
 
   console.log('Installing Claude Code…')
   execFileSync('pwsh', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex'], { stdio: 'inherit' })
   await sees('Authorize with Claude', 120)
   await shot('3-claude-code-found')
+
+  // Someone with only the Claude app: the same program, in the app's folder.
+  const inApp = join(process.env.APPDATA, 'Claude', 'claude-code', '2.1.0')
+  mkdirSync(inApp, { recursive: true })
+  copyFileSync(claude, join(inApp, 'claude.exe'))
+  await until('removed the normal install', async () => {
+    try {
+      rmSync(claude)
+    } catch {
+      return false // still running a check
+    }
+    return true
+  }, 60)
+  await sleep(20_000) // several more checks
+  await sees('Authorize with Claude', 5)
+  await shot('4-claude-app-only')
+  rmSync(join(process.env.APPDATA, 'Claude'), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 })
+  await sees('One quick step', 60) // so it really was that copy
   console.log('✓ VibeIQ works on this Windows machine up to signing in')
 } catch (err) {
   if (ws) {
